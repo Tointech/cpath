@@ -1,0 +1,69 @@
+Bootstrap: docker
+From: ubuntu:22.04
+Stage: build
+
+%environment
+    export PATH=/data/developments/python-3.10.11/bin:$PATH
+    export PATH=/data/developments/libffi-3.3/bin:$PATH
+    export LD_LIBRARY_PATH=/data/developments/python-3.10.11/lib:$LD_LIBRARY_PATH
+    export LD_LIBRARY_PATH=/data/developments/libffi-3.3/lib:$LD_LIBRARY_PATH
+
+%post
+    export DEBIAN_FRONTEND=noninteractive
+    apt-get update
+    apt-get -y upgrade
+    apt-get install -y build-essential libssl-dev libffi-dev libsqlite3-dev \
+        tk-dev libbz2-dev libgdbm-dev libreadline-dev lzma-dev liblzma-dev \
+        wget openslide-tools xdg-utils git vim ca-certificates curl bash gfortran \
+        libc6-dev gcc g++ 
+
+    # -------------------- NVIDIA CUDA --------------------
+    wget https://developer.download.nvidia.com/compute/cuda/12.4.1/local_installers/cuda_12.4.1_550.54.15_linux.run
+    sh cuda_12.4.1_550.54.15_linux.run --silent --toolkit
+
+    export PATH=/usr/local/cuda-12.4/bin:$PATH
+    export LD_LIBRARY_PATH=/usr/local/cuda-12.4/lib64:$LD_LIBRARY_PATH
+
+    # -------------------- Python --------------------
+    mkdir -p /data/developments /data/tmp /data/projects
+    cd /data/tmp
+    wget https://www.python.org/ftp/python/3.10.11/Python-3.10.11.tgz
+    tar -xf Python-3.10.11.tgz
+    cd Python-3.10.11
+    ./configure --prefix=/data/developments/python-3.10.11 --enable-shared --with-system-ffi --with-ssl
+    make -j$(nproc)
+    make install
+
+    # -------------------- libffi --------------------
+    cd /data/tmp
+    wget https://gcc.gnu.org/pub/libffi/libffi-3.3.tar.gz
+    tar -xf libffi-3.3.tar.gz
+    cd libffi-3.3
+    ./configure --prefix=/data/developments/libffi-3.3
+    make -j$(nproc)
+    make install
+
+    export PATH=/data/developments/python-3.10.11/bin:$PATH
+    export PATH=/data/developments/libffi-3.3/bin:$PATH
+    export LD_LIBRARY_PATH=/data/developments/python-3.10.11/lib:$LD_LIBRARY_PATH
+    export LD_LIBRARY_PATH=/data/developments/libffi-3.3/lib:$LD_LIBRARY_PATH
+
+    pip3 install --upgrade pip setuptools wheel
+
+    # -------------------- CORE PYTHON PACKAGES --------------------
+    pip3 install numpy==1.26.4 scipy==1.11.4 scikit-image==0.22.0 pandas==2.1.4 \
+        matplotlib==3.8.0 opencv-python==4.8.0.74 seaborn==0.12.2
+
+    # -------------------- PYTORCH --------------------
+    pip3 install torch==2.5.1 torchvision==0.20.1 torchaudio==2.5.1 \
+        --index-url https://download.pytorch.org/whl/cu124
+
+    # -------------------- MEDICAL + WSI --------------------
+    pip3 install openslide-python monai==1.4.0 scikit-learn h5py
+
+    # -------------------- MISC --------------------
+    pip3 install PyYAML ipdb progress tqdm loguru pytorch-lightning timm==1.0.12 \
+        transformers fairscale einops comet-ml
+
+    # -------------------- FLASH-ATTN --------------------
+    pip3 install https://github.com/Dao-AILab/flash-attention/releases/download/v2.7.0.post2/flash_attn-2.7.0.post2+cu12torch2.5cxx11abiFALSE-cp310-cp310-linux_x86_64.whl

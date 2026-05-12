@@ -1,0 +1,107 @@
+Bootstrap: docker
+From: ubuntu:22.04
+Stage: build
+
+%environment
+    export PATH=/data/developments/python-3.10.11/bin:$PATH
+    export PATH=/data/developments/libffi-3.3/bin:$PATH
+    export LD_LIBRARY_PATH=/data/developments/python-3.10.11/lib:$LD_LIBRARY_PATH
+    export LD_LIBRARY_PATH=/data/developments/libffi-3.3/lib:$LD_LIBRARY_PATH
+    export LC_ALL=C.UTF-8
+    export LANG=C.UTF-8
+
+%post
+    export DEBIAN_FRONTEND=noninteractive
+
+    # ===== System Setup =====
+    apt-get update && apt-get -y upgrade
+    apt-get install -y \
+        build-essential \
+        libssl-dev \
+        libffi-dev \
+        libsqlite3-dev \
+        tk-dev \
+        libbz2-dev \
+        libgdbm-dev \
+        libreadline-dev \
+        lzma-dev \
+        liblzma-dev \
+        wget \
+        openslide-tools \
+        xdg-utils \
+        git \
+        vim \
+        ca-certificates \
+        curl \
+        bash \
+        gfortran \
+        libc6-dev \
+        gcc \
+        g++ \
+        cmake \
+        ninja-build \
+        python3-distutils \
+        libncurses5-dev \
+        zlib1g-dev
+
+    # ===== NVIDIA Docker Runtime =====
+    curl -s -L https://nvidia.github.io/nvidia-docker/gpgkey | apt-key add -
+    curl -s -L https://nvidia.github.io/nvidia-docker/ubuntu22.04/nvidia-docker.list > /etc/apt/sources.list.d/nvidia-docker.list
+    apt-get -y update
+    apt-get -y install nvidia-container-toolkit
+
+    # ===== Directory Setup =====
+    mkdir -p /data/tmp /data/projects /data/developments
+
+    # ===== Build Python 3.10.11 from Source =====
+    cd /data/tmp
+    wget https://www.python.org/ftp/python/3.10.11/Python-3.10.11.tgz
+    tar -xf Python-3.10.11.tgz
+    cd Python-3.10.11
+    ./configure --prefix=/data/developments/python-3.10.11 --enable-shared --with-system-ffi --with-ssl
+    make -j$(nproc)
+    make install
+
+    # ===== Build libffi 3.3 =====
+    cd /data/tmp
+    wget https://gcc.gnu.org/pub/libffi/libffi-3.3.tar.gz
+    tar -xf libffi-3.3.tar.gz
+    cd libffi-3.3
+    ./configure --prefix=/data/developments/libffi-3.3
+    make -j$(nproc)
+    make install
+
+    # ===== Python & Pip Setup =====
+    export PATH=/data/developments/python-3.10.11/bin:$PATH
+    export LD_LIBRARY_PATH=/data/developments/python-3.10.11/lib:$LD_LIBRARY_PATH
+    pip3 install --upgrade pip setuptools wheel
+
+    # ===== Python Packages =====
+    pip3 install \
+        pyisyntax==0.1.5 \
+        numpy==1.22.4 \
+        scikit-learn==1.3.0 \
+        openslide-python \
+        histolab==0.6.0 \
+        pandas==2.0.3 \
+        matplotlib==3.7.2 \
+        opencv-python==4.8.0.74 \
+        seaborn==0.12.2 \
+        PyYAML \
+        ipdb \
+        progress \
+        tqdm \
+        loguru \
+        pytorch-lightning \
+        timm==1.0.12 \
+        shortuuid \
+        comet-ml \
+        h5py \
+        transformers \
+        sentencepiece \
+        protobuf==4.23.4 \
+        accelerate \
+        fairscale
+
+    # ===== GPU-enabled PyTorch =====
+    pip3 install torch==2.2.2+cu121 torchvision==0.17.2+cu121 torchaudio==2.2.2 --index-url https://download.pytorch.org/whl/cu121
